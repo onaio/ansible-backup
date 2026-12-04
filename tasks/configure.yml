@@ -19,14 +19,6 @@
     - "{{ backup_work }}"
     - "{{ backup_logdir }}"
 
-- name: Backup-configure | Install duply
-  ansible.builtin.template:
-    src: duply.sh.j2
-    dest: /usr/bin/duply
-    owner: "{{ backup_user }}"
-    group: "{{ backup_group }}"
-    mode: "0755"
-
 - name: Backup-configure | Setup cron
   ansible.builtin.template:
     src: cron.j2

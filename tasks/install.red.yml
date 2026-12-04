@@ -22,6 +22,8 @@
     backup_duplicity_pkg: "{{ backup_duplicity_pkg }}-{{ backup_duplicity_version }}"
   when: backup_duplicity_version | bool
 
-- name: Install duplicity
+- name: Install duplicity and duply
   ansible.builtin.dnf:
-    name: "{{ backup_duplicity_pkg }}"
+    name:
+      - "{{ backup_duplicity_pkg }}"
+      - duply

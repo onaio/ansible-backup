@@ -3,9 +3,15 @@
   hosts: all
   become: true
   tasks:
-    - name: Check duply is installed
-      ansible.builtin.command: which duply
+    - name: Check duply comes from the distribution package
+      ansible.builtin.command: dpkg-query --show --showformat='${Status}' duply
+      register: duply_package
       changed_when: false
+
+    - name: Assert the duply package is installed
+      ansible.builtin.assert:
+        that:
+          - duply_package.stdout == 'install ok installed'
 
     - name: Find backup volumes written by the initial run
       ansible.builtin.find:
@@ -18,3 +24,14 @@
       ansible.builtin.assert:
         that:
           - backup_files.matched > 0
+
+    - name: List the files in the latest backup
+      ansible.builtin.command: duply files list
+      register: backup_listing
+      changed_when: false
+
+    - name: Assert the backup holds the kept file and not the excluded one
+      ansible.builtin.assert:
+        that:
+          - "'keep.txt' in backup_listing.stdout"
+          - "'skip.txt' not in backup_listing.stdout"
