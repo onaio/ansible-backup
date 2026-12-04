@@ -1,0 +1,35 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    backup_target: "file:///var/backup"
+    backup_profiles:
+      - name: files
+        source: /srv/backup-source
+        exclude:
+          - /srv/backup-source/skip.txt
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+      changed_when: false
+
+    - name: Create the directory to back up
+      ansible.builtin.file:
+        path: /srv/backup-source
+        state: directory
+        mode: "0755"
+
+    - name: Create the files to back up and to exclude
+      ansible.builtin.copy:
+        dest: "/srv/backup-source/{{ item }}"
+        content: "{{ item }}\n"
+        mode: "0644"
+      loop:
+        - keep.txt
+        - skip.txt
+  tasks:
+    - name: Run the role
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
