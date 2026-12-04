@@ -11,16 +11,19 @@ backup_group: "{{ backup_user }}"
 
 backup_home: /etc/duply # Backup configuration directory
 backup_work: /var/duply # Working directory
-backup_temp_dir: /tmp
+backup_temp_dir: /var/tmp
 
 backup_duplicity_pkg: duplicity
 backup_duplicity_version: # Set duplicity version
+
+# Duplicity 0.8 (focal, jammy, bullseye) reads s3:// targets with boto; later releases use boto3
+backup_s3_library: "{{ 'python3-boto' if ansible_distribution_release in ['focal', 'jammy', 'bullseye'] else 'python3-boto3' }}"
 
 # Apt packages
 backup_apt_dependencies:
   - "cron"
   - "gzip"
-  - "python3-boto"
+  - "{{ backup_s3_library }}"
   - "s3cmd"
   - "ssmtp"
 
