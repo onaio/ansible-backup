@@ -1,0 +1,74 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    backup_target: "file:///var/backup"
+    backup_profiles:
+      - name: files
+        source: /srv/backup-source
+        target: "file:///var/backup/files"
+        exclude:
+          - /srv/backup-source/skip.txt
+      - name: postgres
+        source: postgresql://appdb
+        target: "file:///var/backup/postgres"
+      - name: mysql
+        source: mysql://appdb
+        target: "file:///var/backup/mysql"
+      - name: mysql-all
+        source: mysql://
+        target: "file:///var/backup/mysql-all"
+      - name: mongo
+        source: mongo://
+        target: "file:///var/backup/mongo"
+    backup_postgres_pass: "it's a secret"
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+      changed_when: false
+
+    - name: Create the directory to back up
+      ansible.builtin.file:
+        path: /srv/backup-source
+        state: directory
+        mode: "0755"
+
+    - name: Create the files to back up and to exclude
+      ansible.builtin.copy:
+        dest: "/srv/backup-source/{{ item }}"
+        content: "{{ item }}\n"
+        mode: "0644"
+      loop:
+        - keep.txt
+        - skip.txt
+
+    # Stands in for pg_dump: fails while /tmp/pg_dump_fail exists or when the password arrives mangled.
+    - name: Install a pg_dump stub
+      ansible.builtin.copy:
+        dest: /usr/local/bin/pg_dump
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          [ -e /tmp/pg_dump_fail ] && exit 3
+          [ "$PGPASSWORD" = "it's a secret" ] || exit 4
+          while [ $# -gt 0 ]; do [ "$1" = -f ] && out=$2; shift; done
+          echo dump > "$out"
+
+    - name: Install mysqldump and mongodump stubs that fail while /tmp/<name>_fail exists
+      ansible.builtin.copy:
+        dest: "/usr/local/bin/{{ item }}"
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          [ -e /tmp/{{ item }}_fail ] && exit 3
+          while [ $# -gt 0 ]; do [ "$1" = --out ] && mkdir -p "$2" && echo dump > "$2/dump"; shift; done
+          echo dump
+      loop:
+        - mysqldump
+        - mongodump
+  tasks:
+    - name: Run the role
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
