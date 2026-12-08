@@ -12,13 +12,15 @@ DBNAME={{item.source.split('postgresql://')[-1]}}
 
 {% elif item.source.startswith('mysql://') %}
 
+{% include 'mysql_defaults.j2' %}
+
 {% if item.source == 'mysql://' %}
 # Dump all databases
-mysqldump -u {{ backup_mysql_user | quote }} {{ ('-p' ~ (backup_mysql_pass | quote)) if backup_mysql_pass else '' }} --all-databases > ${WORKDIR}/dump || CMD_ERR=$?
+mysqldump --defaults-extra-file="$MYSQL_DEFAULTS" --all-databases > ${WORKDIR}/dump || CMD_ERR=$?
 {% else %}
 # Dump the passed database
 DBNAME={{item.source.split('mysql://')[-1]}}
-mysqldump -u {{ backup_mysql_user | quote }} {{ ('-p' ~ (backup_mysql_pass | quote)) if backup_mysql_pass else '' }} $DBNAME > ${WORKDIR}/dump || CMD_ERR=$?
+mysqldump --defaults-extra-file="$MYSQL_DEFAULTS" $DBNAME > ${WORKDIR}/dump || CMD_ERR=$?
 {% endif %}
 
 {% elif item.source.startswith('mongo://') %}

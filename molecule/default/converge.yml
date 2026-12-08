@@ -23,7 +23,7 @@
         source: mongo://
         target: "file:///var/backup/mongo"
     backup_postgres_pass: "it's a secret"
-    backup_mysql_pass: "it's a secret"
+    backup_mysql_pass: 'it''s a "secret" #1 \ ok'
     backup_gpg_pw: "it's a passphrase"
   pre_tasks:
     - name: Update apt cache
@@ -58,7 +58,9 @@
           while [ $# -gt 0 ]; do [ "$1" = -f ] && out=$2; shift; done
           echo dump > "$out"
 
-    # The stub fails if /tmp/mysqldump_fail exists or if the pre hook breaks the password quoting.
+    # Stands in for mysqldump: fails while /tmp/mysqldump_fail exists, when the password reaches argv,
+    # or when the options file is not first, not private, or holds the password mangled.
+    # Logs each options file path to /tmp/mysql_defaults_used so verify can check it was removed.
     - name: Install a mysqldump stub
       ansible.builtin.copy:
         dest: /usr/local/bin/mysqldump
@@ -66,8 +68,30 @@
         content: |
           #!/bin/bash
           [ -e /tmp/mysqldump_fail ] && exit 3
-          for arg in "$@"; do [ "$arg" = "-pit's a secret" ] && echo dump && exit 0; done
-          exit 4
+          for arg in "$@"; do
+            case "$arg" in -p*|--password*|*secret*) exit 5 ;; esac
+          done
+          case "$1" in --defaults-extra-file=*) defaults=${1#*=} ;; *) exit 6 ;; esac
+          echo "$defaults" >> /tmp/mysql_defaults_used
+          [ "$(stat -c %a "$defaults")" = 600 ] || exit 7
+          grep -qxF 'password="it'"'"'s a \"secret\" #1 \\ ok"' "$defaults" || exit 4
+          echo dump
+
+    # Stands in for mysql on restore with the same checks as the mysqldump stub.
+    - name: Install a mysql stub
+      ansible.builtin.copy:
+        dest: /usr/local/bin/mysql
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          for arg in "$@"; do
+            case "$arg" in -p*|--password*|*secret*) exit 5 ;; esac
+          done
+          case "$1" in --defaults-extra-file=*) defaults=${1#*=} ;; *) exit 6 ;; esac
+          echo "$defaults" >> /tmp/mysql_defaults_used
+          [ "$(stat -c %a "$defaults")" = 600 ] || exit 7
+          grep -qxF 'password="it'"'"'s a \"secret\" #1 \\ ok"' "$defaults" || exit 4
+          cat > /dev/null
 
     - name: Install a mongodump stub that fails while /tmp/mongodump_fail exists
       ansible.builtin.copy:

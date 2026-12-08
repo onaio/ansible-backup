@@ -75,22 +75,72 @@
         that:
           - pg_pre_failed.rc != 0
 
-    - name: Run the MySQL pre hook with a password containing an apostrophe
-      ansible.builtin.command: duply mysql pre
+    - name: Forget the options files used by earlier runs
+      ansible.builtin.file:
+        path: /tmp/mysql_defaults_used
+        state: absent
+
+    - name: Run the MySQL pre hooks with a password containing special characters
+      ansible.builtin.command: "duply {{ item }} pre"
       register: mysql_pre_ok
       changed_when: false
       failed_when: false
+      loop:
+        - mysql
+        - mysql-all
 
-    - name: Read the dump the MySQL pre hook wrote
+    - name: Read the dumps the MySQL pre hooks wrote
       ansible.builtin.slurp:
-        src: /var/duply/mysql/dump
-      register: mysql_dump_file
+        src: "/var/duply/{{ item }}/dump"
+      register: mysql_dump_files
+      loop:
+        - mysql
+        - mysql-all
 
-    - name: Assert the MySQL pre hook succeeded and wrote the dump
+    - name: Assert each MySQL pre hook succeeded and wrote its dump
       ansible.builtin.assert:
         that:
-          - mysql_pre_ok.rc == 0
-          - mysql_dump_file.content | b64decode == 'dump\n'
+          - item.0.rc == 0
+          - item.1.content | b64decode == 'dump\n'
+        fail_msg: "duply {{ item.0.item }} pre exited {{ item.0.rc }}"
+      loop: "{{ mysql_pre_ok.results | zip(mysql_dump_files.results) | list }}"
+      loop_control:
+        label: "{{ item.0.item }}"
+
+    - name: Run the MySQL restore scripts
+      ansible.builtin.command: "{{ '/etc/duply/' ~ item ~ '/restore' }}"
+      register: mysql_restore
+      changed_when: false
+      failed_when: false
+      loop:
+        - mysql
+        - mysql-all
+
+    - name: Assert each MySQL restore script succeeded
+      ansible.builtin.assert:
+        that:
+          - item.rc == 0
+        fail_msg: "{{ item.item }} restore exited {{ item.rc }}"
+      loop: "{{ mysql_restore.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Read the options files the MySQL pre hooks and restore scripts used
+      ansible.builtin.slurp:
+        src: /tmp/mysql_defaults_used
+      register: mysql_defaults_used
+
+    - name: Check whether those options files remain
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: mysql_defaults_left
+      loop: "{{ (mysql_defaults_used.content | b64decode).splitlines() }}"
+
+    - name: Assert each MySQL pre hook and restore script removed its options file
+      ansible.builtin.assert:
+        that:
+          - mysql_defaults_left.results | length == 4
+          - mysql_defaults_left.results | selectattr('stat.exists') | list | length == 0
 
     - name: Make mysqldump fail
       ansible.builtin.file:

@@ -1,0 +1,5 @@
+{% macro mysql_option(value) %}"{{ value | replace('\\', '\\\\') | replace('"', '\\"') }}"{% endmacro %}
+umask 077
+MYSQL_DEFAULTS=$(mktemp)
+trap 'rm -f "$MYSQL_DEFAULTS"' EXIT
+printf '%s\n' '[client]' {{ ('user=' ~ mysql_option(backup_mysql_user)) | quote }}{{ (' ' ~ (('password=' ~ mysql_option(backup_mysql_pass)) | quote)) if backup_mysql_pass else '' }} > "$MYSQL_DEFAULTS"
