@@ -2,7 +2,7 @@
 - name: Load distribution variables
   ansible.builtin.include_vars: "{{ item }}"
   with_first_found:
-    - "../vars/{{ ansible_distribution }}-{{ ansible_distribution_version }}.yml"
+    - "../vars/{{ ansible_facts['distribution'] }}-{{ ansible_facts['distribution_version'] }}.yml"
     - "../vars/default-distribution.yml"
 
 - name: Set up backups
