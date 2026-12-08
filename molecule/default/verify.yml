@@ -1,0 +1,112 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: Check duply comes from the distribution package
+      ansible.builtin.command: dpkg-query --show --showformat='${Status}' duply
+      register: duply_package
+      changed_when: false
+
+    - name: Assert the duply package is installed
+      ansible.builtin.assert:
+        that:
+          - duply_package.stdout == 'install ok installed'
+
+    - name: Find backup volumes written by the initial run
+      ansible.builtin.find:
+        paths: /var/backup
+        recurse: true
+        patterns: "duplicity-*"
+      register: backup_files
+
+    - name: Assert the initial backup ran
+      ansible.builtin.assert:
+        that:
+          - backup_files.matched > 0
+
+    - name: List the files in the latest backup
+      ansible.builtin.command: duply files list
+      register: backup_listing
+      changed_when: false
+
+    - name: Assert the backup holds the kept file and not the excluded one
+      ansible.builtin.assert:
+        that:
+          - "'keep.txt' in backup_listing.stdout"
+          - "'skip.txt' not in backup_listing.stdout"
+
+    - name: Run the PostgreSQL pre hook with a password containing an apostrophe
+      ansible.builtin.command: duply postgres pre
+      register: pg_pre_ok
+      changed_when: false
+      failed_when: false
+
+    - name: Read the dump the pre hook wrote
+      ansible.builtin.slurp:
+        src: /var/duply/postgres/dump
+      register: pg_dump_file
+
+    - name: Assert the pre hook succeeded and wrote the dump
+      ansible.builtin.assert:
+        that:
+          - pg_pre_ok.rc == 0
+          - pg_dump_file.content | b64decode == 'dump\n'
+
+    - name: Make pg_dump fail
+      ansible.builtin.file:
+        path: /tmp/pg_dump_fail
+        state: touch
+        mode: "0644"
+
+    - name: Run the PostgreSQL pre hook with a failing dump
+      ansible.builtin.command: duply postgres pre
+      register: pg_pre_failed
+      changed_when: false
+      failed_when: false
+
+    - name: Let pg_dump succeed again
+      ansible.builtin.file:
+        path: /tmp/pg_dump_fail
+        state: absent
+
+    - name: Assert a failing dump makes the pre hook fail
+      ansible.builtin.assert:
+        that:
+          - pg_pre_failed.rc != 0
+
+    - name: Make mysqldump and mongodump fail
+      ansible.builtin.file:
+        path: "/tmp/{{ item }}_fail"
+        state: touch
+        mode: "0644"
+      loop:
+        - mysqldump
+        - mongodump
+
+    - name: Run the MySQL and MongoDB pre hooks with a failing dump
+      ansible.builtin.command: "duply {{ item }} pre"
+      register: dump_pre_failed
+      changed_when: false
+      failed_when: false
+      loop:
+        - mysql
+        - mysql-all
+        - mongo
+
+    - name: Let mysqldump and mongodump succeed again
+      ansible.builtin.file:
+        path: "/tmp/{{ item }}_fail"
+        state: absent
+      loop:
+        - mysqldump
+        - mongodump
+
+    - name: Assert a failing dump makes each pre hook fail
+      ansible.builtin.assert:
+        that:
+          - item.rc != 0
+        fail_msg: "duply {{ item.item }} pre exited {{ item.rc }}"
+      loop: "{{ dump_pre_failed.results }}"
+      loop_control:
+        label: "{{ item.item }}"

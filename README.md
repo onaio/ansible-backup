@@ -22,6 +22,7 @@ backup_group: "{{backup_user}}"
 
 backup_home: /etc/duply         # Backup configuration directory
 backup_work: /var/duply         # Working directory
+backup_temp_dir: /var/tmp       # Duplicity temporary files; needs room for the biggest file in a backup
 
 backup_duplicity_ppa: ppa:duplicity-team/ppa  # Set empty for skipping PPA addition
 backup_duplicity_pkg: duplicity
@@ -34,6 +35,7 @@ backup_logrotate: yes           # Setup logs rotation
 # Posgresql
 backup_postgres_user: postgres
 backup_postgres_host: ""
+backup_postgres_pass: ""        # Passed to pg_dump as PGPASSWORD when set
 
 # Mysql
 backup_mysql_user: mysql
