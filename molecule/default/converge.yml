@@ -23,6 +23,8 @@
         source: mongo://
         target: "file:///var/backup/mongo"
     backup_postgres_pass: "it's a secret"
+    backup_mysql_pass: "it's a secret"
+    backup_gpg_pw: "it's a passphrase"
   pre_tasks:
     - name: Update apt cache
       ansible.builtin.apt:
@@ -56,18 +58,25 @@
           while [ $# -gt 0 ]; do [ "$1" = -f ] && out=$2; shift; done
           echo dump > "$out"
 
-    - name: Install mysqldump and mongodump stubs that fail while /tmp/<name>_fail exists
+    # Stands in for mysqldump: fails while /tmp/mysqldump_fail exists or when the password arrives mangled.
+    - name: Install a mysqldump stub
       ansible.builtin.copy:
-        dest: "/usr/local/bin/{{ item }}"
+        dest: /usr/local/bin/mysqldump
         mode: "0755"
         content: |
           #!/bin/bash
-          [ -e /tmp/{{ item }}_fail ] && exit 3
+          [ -e /tmp/mysqldump_fail ] && exit 3
+          for arg in "$@"; do [ "$arg" = "-pit's a secret" ] && echo dump && exit 0; done
+          exit 4
+
+    - name: Install a mongodump stub that fails while /tmp/mongodump_fail exists
+      ansible.builtin.copy:
+        dest: /usr/local/bin/mongodump
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          [ -e /tmp/mongodump_fail ] && exit 3
           while [ $# -gt 0 ]; do [ "$1" = --out ] && mkdir -p "$2" && echo dump > "$2/dump"; shift; done
-          echo dump
-      loop:
-        - mysqldump
-        - mongodump
   tasks:
     - name: Run the role
       ansible.builtin.include_role:

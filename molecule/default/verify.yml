@@ -75,6 +75,45 @@
         that:
           - pg_pre_failed.rc != 0
 
+    - name: Run the MySQL pre hook with a password containing an apostrophe
+      ansible.builtin.command: duply mysql pre
+      register: mysql_pre_ok
+      changed_when: false
+      failed_when: false
+
+    - name: Read the dump the MySQL pre hook wrote
+      ansible.builtin.slurp:
+        src: /var/duply/mysql/dump
+      register: mysql_dump_file
+
+    - name: Assert the MySQL pre hook succeeded and wrote the dump
+      ansible.builtin.assert:
+        that:
+          - mysql_pre_ok.rc == 0
+          - mysql_dump_file.content | b64decode == 'dump\n'
+
+    - name: Make mysqldump fail
+      ansible.builtin.file:
+        path: /tmp/mysqldump_fail
+        state: touch
+        mode: "0644"
+
+    - name: Run the MySQL pre hook with a failing dump
+      ansible.builtin.command: duply mysql pre
+      register: mysql_pre_failed
+      changed_when: false
+      failed_when: false
+
+    - name: Let mysqldump succeed again
+      ansible.builtin.file:
+        path: /tmp/mysqldump_fail
+        state: absent
+
+    - name: Assert a failing dump makes the MySQL pre hook fail
+      ansible.builtin.assert:
+        that:
+          - mysql_pre_failed.rc != 0
+
     - name: Make mysqldump and mongodump fail
       ansible.builtin.file:
         path: "/tmp/{{ item }}_fail"

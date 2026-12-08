@@ -112,7 +112,7 @@
   become: true
   become_user: "{{ _backup_profile_user }}"
   ansible.builtin.shell:
-    cmd: "set -o pipefail && echo '{{ backup_gpg_pw }}' | duply {{ item.name }} backup"
+    cmd: "set -o pipefail && echo {{ backup_gpg_pw | quote }} | duply {{ item.name }} backup"
     executable: /bin/bash
   changed_when: true
   no_log: "{{ not (backup_debug_no_log | default(false) | bool) }}"
