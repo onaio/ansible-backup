@@ -1,6 +1,6 @@
 ---
 - name: Load distribution variables
-  ansible.builtin.include_vars: "{{ ansible_distribution }}.yml"
+  ansible.builtin.include_vars: "{{ ansible_facts['distribution'] }}.yml"
 
 - name: Install dependencies
   ansible.builtin.apt:
@@ -9,7 +9,7 @@
 - name: Pin the duplicity version
   ansible.builtin.set_fact:
     backup_duplicity_pkg: "{{ backup_duplicity_pkg }}={{ backup_duplicity_version }}"
-  when: backup_duplicity_version | bool
+  when: backup_duplicity_version | default('', true) | string | length > 0
 
 - name: Install duplicity and duply
   ansible.builtin.apt:

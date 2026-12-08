@@ -1,11 +1,11 @@
 ---
 - name: Install backup tools on Debian
   ansible.builtin.include_tasks: install.deb.yml
-  when: ansible_os_family == "Debian" and not backup_remove | bool
+  when: ansible_facts['os_family'] == "Debian" and not backup_remove | bool
 
 - name: Install backup tools on RedHat
   ansible.builtin.include_tasks: install.red.yml
-  when: ansible_os_family == "RedHat" and not backup_remove | bool
+  when: ansible_facts['os_family'] == "RedHat" and not backup_remove | bool
 
 - name: Configure backups
   ansible.builtin.include_tasks: configure.yml
