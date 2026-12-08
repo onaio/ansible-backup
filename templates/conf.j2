@@ -8,7 +8,7 @@
 {% else %}
 GPG_KEY='{{ item.gpg_key|default(backup_gpg_key) }}'
 {% endif %}
-GPG_PW='{{ item.gpg_pw|default(backup_gpg_pw) }}'
+GPG_PW={{ item.gpg_pw | default(backup_gpg_pw) | quote }}
 {% if item.gpg_keys_enc|default(None) %}
 GPG_KEYS_ENC='{{item.gpg_keys_enc}}'
 {% endif %}
@@ -16,7 +16,7 @@ GPG_KEYS_ENC='{{item.gpg_keys_enc}}'
 GPG_KEY_SIGN='{{item.gpg_key_sign}}'
 {% endif %}
 {% if item.gpg_pw_sign|default(None) %}
-GPG_PW_SIGN='{{item.gpg_pw_sign}}'
+GPG_PW_SIGN={{ item.gpg_pw_sign | quote }}
 {% endif %}
 GPG_OPTS='{{item.gpg_opts|default(backup_gpg_opts)}}'
 
