@@ -58,7 +58,7 @@
           while [ $# -gt 0 ]; do [ "$1" = -f ] && out=$2; shift; done
           echo dump > "$out"
 
-    # Stands in for mysqldump: fails while /tmp/mysqldump_fail exists or when the password arrives mangled.
+    # The stub fails if /tmp/mysqldump_fail exists or if the pre hook breaks the password quoting.
     - name: Install a mysqldump stub
       ansible.builtin.copy:
         dest: /usr/local/bin/mysqldump
