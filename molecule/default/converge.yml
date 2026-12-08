@@ -44,7 +44,7 @@
         - keep.txt
         - skip.txt
 
-    # Stands in for pg_dump: fails while /tmp/pg_dump_fail exists or when the password arrives mangled.
+    # The stub fails if /tmp/pg_dump_fail exists or if the pre hook breaks the password quoting.
     - name: Install a pg_dump stub
       ansible.builtin.copy:
         dest: /usr/local/bin/pg_dump
